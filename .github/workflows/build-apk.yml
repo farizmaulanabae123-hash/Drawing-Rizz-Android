@@ -12,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -27,28 +28,14 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      
-      
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-          
-  
-          
 
       - name: Extract project
         run: |
-          mkdir source
+          mkdir -p source
           unzip Drawing-Rizz-Source.zip -d source
 
-      - name: Build APK
-        run: gradle -p source assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          
       - name: Fix Java Kotlin compatibility
         run: |
           python3 - <<'PY'
@@ -57,18 +44,31 @@ jobs:
           p = Path("source/app/build.gradle.kts")
           s = p.read_text()
 
-          s = s.replace(
-              '    buildFeatures { compose = true }',
-              '''    compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-              buildFeatures { compose = true }'''
-          )
+          old = '    buildFeatures { compose = true }'
+          new = '''    compileOptions {
+              sourceCompatibility = JavaVersion.VERSION_17
+              targetCompatibility = JavaVersion.VERSION_17
+          }
+          kotlinOptions {
+              jvmTarget = "17"
+          }
+          buildFeatures { compose = true }'''
+
+          if old in s:
+              s = s.replace(old, new)
+          elif "jvmTarget = \"17\"" not in s:
+              raise SystemExit("buildFeatures tidak ditemukan")
 
           p.write_text(s)
           PY
+
+      - name: Build APK
+        run: gradle -p source assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Drawing-Rizz-APK
+          path: source/app/build/outputs/apk/debug/*.apk
+          
           
